@@ -35,6 +35,7 @@ BASE_PACKAGES = (
     "pass",
     "rsync",
     "curl",
+    "discord",
     "rust",
     "cilium-cli",
     "tmux",

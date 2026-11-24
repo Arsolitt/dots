@@ -2,7 +2,7 @@
 
 -- Float all windows by default. Keep this rule first: effects run top to
 -- bottom and the last match wins, so explicit tile rules further below
--- (vesktop, telegram) still override it.
+-- (discord, telegram) still override it.
 hl.window_rule({ match = { class = ".*" }, float = true })
 
 -- Generic floating position
@@ -128,7 +128,7 @@ hl.window_rule({ match = { class = "^(PortProton)$" }, workspace = "name:gaming"
 hl.window_rule({ match = { class = [[^(exbolauncher\.exe)$]] }, workspace = "name:gaming" })
 hl.window_rule({ match = { class = [[^(stalcraft\.exe)$]] }, workspace = "name:gaming" })
 
-hl.window_rule({ match = { class = "^(vesktop)$" }, workspace = "5 silent", tile = true })
+hl.window_rule({ match = { class = "^(vesktop|discord)$" }, workspace = "5 silent", tile = true })
 hl.window_rule({ match = { class = "^(org.telegram.desktop)$" }, workspace = "5 silent", tile = true })
 hl.window_rule({ match = { class = "^(TelegramDesktop)$" }, workspace = "5 silent", tile = true })
 -- Telegram media viewer is a transient overlay of the chat, not a tile: tiling

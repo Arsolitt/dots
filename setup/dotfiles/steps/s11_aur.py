@@ -8,7 +8,6 @@ from . import Step
 
 AUR_PACKAGES = (
     "fluxcd",
-    "vesktop-bin",
     "1password",
     "1password-cli",
     "netbird-bin",
