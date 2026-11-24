@@ -1,7 +1,8 @@
 hyprpanel
 hyprland.conf
 hyprpaper.conf
-banks
+banks/
+.omp/
 
 # machine-local: TPM plugin clones (installed to ~/.tmux/plugins by setup/install.py)
 tmux/plugins/
