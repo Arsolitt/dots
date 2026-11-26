@@ -117,6 +117,17 @@ type = "keyboard_layout"
 [widget.launcher]
 color = "secondary"
 
+[widget.llama_toggle]
+type = "custom_button"
+glyph = "brain"
+tooltip = "llama-server bonsai-2.5-unc (127.0.0.1:7543)"
+capsule = true
+capsule_fill = "on_secondary"
+capsule_foreground = "secondary"
+
+    [widget.llama_toggle.actions]
+    left = "exec fish -c llama-toggle"
+
 [widget.media]
 hide_when_no_media = true
 title_scroll = "on_hover"

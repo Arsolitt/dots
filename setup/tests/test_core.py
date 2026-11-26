@@ -304,6 +304,15 @@ class DetectTest(unittest.TestCase):
             (accel / "accel0").mkdir(parents=True)
             self.assertTrue(detector.npu(accel))
 
+    def test_llama_detects_server_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            self.assertFalse(detector.llama(base))
+            server = base / "llm/bonsai25/bin/llama-server"
+            server.parent.mkdir(parents=True)
+            server.write_text("#!/bin/sh\n", encoding="utf-8")
+            self.assertTrue(detector.llama(base))
+
     def test_fingerprint_matches_usb_vendor(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             usb = Path(tmp)

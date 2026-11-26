@@ -15,6 +15,8 @@ CONFIG_DIRS = ("fish", "git", "kitty", "btop", "tmux", "nvim")
 LINUX_DIRS = ("hypr", "swappy", "swayimg", "nwg-look", "gtk-2.0", "gtk-3.0", "gtk-4.0", "noctalia", "pomodoro")
 LINUX_FILES = ("mimeapps.list", "electron-flags.conf")
 BIN_FILES = (
+    "bin/llama-icon",
+    "bin/llama-toggle",
     "bin/opus-bench",
     "bin/ssh-askpass-fprint",
     "bin/ssh-askpass-gui",
@@ -33,6 +35,7 @@ NETBIRD_DESKTOP = "netbird/netbird.desktop"
 NETBIRD_UI = "netbird-ui"
 NPU_SERVICE = "systemd/user/npu-denoise.service"
 NPU_HOST = "npu-denoise"
+LLAMA_SERVICE = "systemd/user/llama-bonsai.service"
 
 LADSPA_DIR = Path("/usr/lib/ladspa")
 LADSPA_DEST = ".local/lib/ladspa"
@@ -89,6 +92,12 @@ def _built_in(ctx: Context) -> list[Link]:
                  home / ".config/systemd/user" / Path(NPU_SERVICE).name)
         )
         links.append(Link(ctx.root / NPU_HOST, home / "projects" / NPU_HOST))
+
+    if ctx.feature("llama"):
+        links.append(
+            Link(ctx.root / LLAMA_SERVICE,
+                 home / ".config/systemd/user" / Path(LLAMA_SERVICE).name)
+        )
 
     return links
 

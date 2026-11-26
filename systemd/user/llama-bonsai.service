@@ -1,0 +1,9 @@
+[Unit]
+Description=llama-server: Ternary Bonsai 2.5 27B local API (bonsai-2.5-unc)
+
+[Service]
+# No [Install]: started and stopped manually from the noctalia bar button.
+WorkingDirectory=%h/llm/bonsai25
+ExecStartPost=%h/.local/bin/llama-icon on
+ExecStopPost=%h/.local/bin/llama-icon off
+ExecStart=%h/llm/bonsai25/bin/llama-server -m Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0.gguf --alias bonsai-2.5-unc --host 127.0.0.1 --port 7543 --jinja -ngl 99 -fa on -np 1 -c 262144 -ctk q8_0 -ctv q4_0 --temp 1.0 --top-p 0.95 --top-k 20 --min-p 0

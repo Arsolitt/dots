@@ -24,6 +24,7 @@ CHARGE_LIMIT_VENDORS = ("XIAOMI", "REDMI BOOK")
 FINGERPRINT_VENDORS = frozenset({"27c6", "138a", "06cb", "04f3", "08ff", "1c7a"})
 RTL8761BU_VENDOR = "0bda"
 RTL8761BU_PRODUCT = "8771"
+LLAMA_SERVER = Path("llm/bonsai25/bin/llama-server")
 
 
 class UnsupportedHost(RuntimeError):
@@ -149,6 +150,10 @@ def fingerprint(usb: Path = USB_DEVICES,
 def docker() -> bool:
     return shutil.which("docker") is not None
 
+def llama(home: Path | None = None) -> bool:
+    """True when the bonsai llama-server tree is installed under home."""
+    return ((home or Path.home()) / LLAMA_SERVER).is_file()
+
 
 def bitland_sleep_fix(dev: Path = BITLAND_WMI_DEV) -> bool:
     """True when the bitland-mifs-wmi control device is present."""
@@ -194,6 +199,7 @@ def device() -> Device:
             "charge_limit": charge_limit(has_battery),
             "npu": npu(),
             "docker": docker(),
+            "llama": llama(),
             "bitland_sleep_fix": bitland_sleep_fix(),
             "rtl8761bu_bt": rtl8761bu_bt(),
         },
