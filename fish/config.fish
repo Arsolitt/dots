@@ -32,3 +32,6 @@ end
 
 # starship prompt (replaces tide) — must init last
 starship init fish | source
+
+# opencode
+fish_add_path /home/arsolitt/.opencode/bin
