@@ -11,6 +11,11 @@
 # An optional `env` table sets variables for that profile only; `local-models`
 # exports them before exec'ing llama-server. Paths in `args` starting with `~`
 # are expanded, so flags like --kv-mean-center can point into ~/llm.
+#
+# A profile may override three things: `binary` (a different llama-server build,
+# e.g. one that bundles its own ROCm libraries), `alias`, and `common_args`
+# (replaces the shared list for that profile — needed when the shared flags are
+# unknown to that build).
 
 binary = "~/llm/bonsai25/bin/llama-server"
 host = "127.0.0.1"
@@ -32,6 +37,40 @@ common_args = [
   "--temp", "1.0",
   "--top-p", "0.95",
   "--top-k", "20",
+  "--min-p", "0",
+]
+
+# Inkling 2 Mini: looped MoE, 24 stored layers run as 48 (middle 12 three times).
+# The Unsloth llama.cpp fork is required: the shared bonsai binary predates the
+# inkling2 loader, and the fork bundles its own ROCm libraries.
+# Measured on the RX 9070 XT: 14.58 GiB peak, ~1.35 GiB left to Hyprland, 40.5 tok/s
+# after a 5.8K prompt, 490 tok/s prefill. The two `-ot` layers keep experts 0-1 on
+# the CPU; drop the flag and the peak reaches 15.6 GiB, which aborts the compositor.
+# 64K/128K contexts also abort Hyprland even with four layers offloaded — keep 32K.
+[[profile]]
+id = "inkling-2-mini-32k"
+label = "Inkling 2 Mini · UD-Q3_K_XL · 32K"
+model = "~/llm/inkling2/models/Inkling-2-Mini-UD-Q3_K_XL.gguf"
+size = 13631779296
+slots = 1
+ctx = 32768
+alias = "inkling-2-mini-32k"
+binary = "~/llm/inkling2/bin/llama-server"
+env = { LD_LIBRARY_PATH = "~/llm/inkling2/bin" }
+# The shared common_args carry --reasoning-effort-allow/--reasoning-effort-fallback,
+# which build 12649 does not know, so this profile carries its own list.
+common_args = ["--jinja"]
+args = [
+  "-ngl", "99",
+  "-fa", "on",
+  "-ctk", "q8_0",
+  "-ctv", "q8_0",
+  "-b", "1024",
+  "-ub", "128",
+  "-ot", 'blk\.(0|1)\.ffn_(gate_up|down)_exps\.weight=CPU',
+  "--temp", "1.0",
+  "--top-p", "1.0",
+  "--top-k", "0",
   "--min-p", "0",
 ]
 

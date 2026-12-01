@@ -87,6 +87,11 @@ def expand(value: str) -> Path:
     return Path(os.path.expanduser(str(value)))
 
 
+def binary_of(data: dict, profile: dict) -> Path:
+    """The profile's own llama-server when it names one, else the shared binary."""
+    return expand(profile.get("binary") or data["binary"])
+
+
 def active_id(profiles: list[dict]) -> str:
     ids = {profile["id"] for profile in profiles}
     try:
@@ -113,6 +118,10 @@ def availability(profile: dict) -> tuple[bool, str]:
         if not model.is_file():
             return False, f"model file missing: {model}"
         return True, ""
+    if profile.get("binary"):
+        binary = expand(profile["binary"])
+        if not binary.is_file():
+            return False, f"binary missing: {binary}"
     model = expand(profile["model"])
     if not model.is_file():
         return False, f"model file missing: {model}"
@@ -131,7 +140,10 @@ def availability(profile: dict) -> tuple[bool, str]:
 
 
 def profile_env(profile: dict) -> dict[str, str]:
-    return {str(key): str(value) for key, value in (profile.get("env") or {}).items()}
+    return {
+        str(key): str(expand(value)) if str(value).startswith("~") else str(value)
+        for key, value in (profile.get("env") or {}).items()
+    }
 
 
 def is_mtp(profile: dict) -> bool:
@@ -145,15 +157,15 @@ def expand_arg(part: object) -> str:
 
 def argv(data: dict, profile: dict) -> list[str]:
     args = [
-        str(expand(data["binary"])),
+        str(binary_of(data, profile)),
         "-m", str(expand(profile["model"])),
-        "--alias", str(data["alias"]),
-        "--host", str(data["host"]),
-        "--port", str(data["port"]),
+        "--alias", str(profile.get("alias") or data["alias"]),
+        "--host", str(profile.get("host") or data["host"]),
+        "--port", str(profile.get("port") or data["port"]),
         "-np", str(profile["slots"]),
         "-c", str(profile["ctx"]),
     ]
-    args.extend(str(part) for part in data.get("common_args", []))
+    args.extend(str(part) for part in profile.get("common_args", data.get("common_args", [])))
     args.extend(expand_arg(part) for part in profile.get("args", []))
     return args
 
@@ -239,7 +251,7 @@ def cmd_serve(data: dict, profiles: list[dict]) -> None:
         if not os.access(script, os.X_OK):
             raise SystemExit(f"local-models: not executable: {script}")
         os.execv(str(script), [str(script)])
-    binary = expand(data["binary"])
+    binary = binary_of(data, profile)
     if not os.access(binary, os.X_OK):
         raise SystemExit(f"local-models: not executable: {binary}")
     os.environ.update(profile_env(profile))
