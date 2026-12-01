@@ -1,0 +1,19 @@
+#!/usr/bin/env fish
+# Follows local-models state: the unit's ExecStartPost/ExecStopPost hooks flip the
+# bar button between a plain glyph (off) and a filled capsule (on). Always exits 0
+# on on/off so a missing shell daemon can never fail the service transition.
+set -l state $argv[1]
+
+switch "$state"
+    case on
+        noctalia msg config-set widget.local_models_toggle.capsule true >/dev/null 2>&1; or true
+        noctalia msg config-set widget.local_models_toggle.capsule_fill '"primary"' >/dev/null 2>&1; or true
+        noctalia msg config-set widget.local_models_toggle.capsule_foreground '"on_primary"' >/dev/null 2>&1; or true
+    case off
+        noctalia msg config-set widget.local_models_toggle.capsule true >/dev/null 2>&1; or true
+        noctalia msg config-set widget.local_models_toggle.capsule_fill '"on_secondary"' >/dev/null 2>&1; or true
+        noctalia msg config-set widget.local_models_toggle.capsule_foreground '"secondary"' >/dev/null 2>&1; or true
+    case '*'
+        echo "usage: local-models-icon <on|off>" >&2
+        exit 1
+end

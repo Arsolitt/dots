@@ -1,0 +1,129 @@
+# Model and context profiles offered by the noctalia local-models button.
+#
+# `local-models` is the only reader: it builds the llama-server argv, persists the
+# active profile id in $XDG_STATE_HOME/local-models/active, and executes it from
+# local-models.service. Right-clicking the bar button lists these profiles;
+# left-clicking starts or stops the unit with the active one.
+#
+# `ctx` is the total context (-c); llama.cpp divides it across `slots` (-np),
+# so 245760 with 4 slots is 60k per slot and 2 slots is 120k.
+#
+# An optional `env` table sets variables for that profile only; `local-models`
+# exports them before exec'ing llama-server. Paths in `args` starting with `~`
+# are expanded, so flags like --kv-mean-center can point into ~/llm.
+
+binary = "~/llm/bonsai25/bin/llama-server"
+host = "127.0.0.1"
+port = 7543
+alias = "bonsai-2.5-unc"
+unit = "local-models.service"
+
+# Flags every profile inherits; keep the tuning that the unit used before
+# profiles existed here so switching only changes model/context.
+common_args = [
+  "--jinja",
+  "-ngl", "99",
+  "-fa", "on",
+  "-ctk", "q8_0",
+  "-ctv", "q4_0",
+  "--chat-template-kwargs", '{"reasoning_effort":"medium"}',
+  "--reasoning-effort-allow", "medium,xhigh",
+  "--reasoning-effort-fallback", "xhigh",
+  "--temp", "1.0",
+  "--top-p", "0.95",
+  "--top-k", "20",
+  "--min-p", "0",
+]
+
+[[profile]]
+id = "ptq1-4x60k"
+label = "Bonsai 2.5 UNC · PTQ1_0 · 4×60k"
+model = "~/llm/bonsai25/Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0.gguf"
+size = 5993834848
+slots = 4
+ctx = 245760
+args = []
+
+[[profile]]
+id = "ptq1-2x120k"
+label = "Bonsai 2.5 UNC · PTQ1_0 · 2×120k"
+model = "~/llm/bonsai25/Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0.gguf"
+size = 5993834848
+slots = 2
+ctx = 245760
+args = []
+
+[[profile]]
+id = "ptq1-2x128k"
+label = "Bonsai 2.5 UNC · PTQ1_0 · 2×128k"
+model = "~/llm/bonsai25/Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0.gguf"
+size = 5993834848
+slots = 2
+ctx = 262144
+# 16 of 64 blocks are full attention, so q8_0 K + q4_0 V costs 26 KiB/token:
+# 6656 MiB of KV, 14.51 GiB VRAM used and ~1.4 GiB left. The MTP head needs a
+# second context (+1 GiB) and does not fit at this width (0.36 GiB free).
+args = []
+
+[[profile]]
+id = "ptq1-2x128k-kv4"
+label = "Bonsai 2.5 UNC · PTQ1_0 · 2×128k q4-KV"
+model = "~/llm/bonsai25/Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0.gguf"
+size = 5993834848
+slots = 2
+ctx = 262144
+# 4-bit K is only safe with the mean-centering bias; the bias was calibrated
+# with K rotation off, so the loader rejects a mismatch unless rotation stays
+# disabled for the whole server run. Measured: 4608 MiB KV, 12.55 GiB used.
+env = { LLAMA_ATTN_ROT_DISABLE = "1" }
+args = [
+  "-ctk", "q4_0",
+  "-ctv", "q4_0",
+  "--kv-mean-center", "~/llm/bonsai25/Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0-kv-bias.gguf",
+]
+
+[[profile]]
+id = "ptq1-1x192k"
+label = "Bonsai 2.5 UNC · PTQ1_0 · 1×192k"
+model = "~/llm/bonsai25/Ternary-Bonsai-2.5-27B-Uncensored-PTQ1_0.gguf"
+size = 5993834848
+slots = 1
+ctx = 196608
+# One slot buys a q8_0/q8_0 cache (6528 MiB KV, 14.35 GiB used, 1.57 GiB free);
+# the repeated -ctk/-ctv win over common_args because llama.cpp keeps the last
+# value parsed.
+args = ["-ctk", "q8_0", "-ctv", "q8_0"]
+
+[[profile]]
+id = "ptq1-mtp-4x60k"
+label = "Bonsai 2.5 UNC · MTP · 4×60k"
+model = "~/llm/bonsai25/Bonsai-2.5-27B-UNCENSORED-PTQ1_0-mtp.gguf"
+size = 6232818944
+slots = 4
+ctx = 245760
+# Prism's MTP v2 head is embedded in the GGUF; the head verifies every token
+# against the target model, so output quality is unchanged. n-max=2 is the
+# measured optimum here: 87.7 tok/s vs 65.3 without MTP on highly predictable
+# text (~99% draft acceptance), but 42.5 vs 63.7 on a realistic coding prompt
+# (~77% acceptance), so MTP is an option, not the default. n-max=3 collapses
+# to 33.9 tok/s on this Vulkan/AMD build.
+args = [
+  "--spec-type", "draft-mtp",
+  "--spec-draft-n-min", "0",
+  "--spec-draft-n-max", "2",
+  "--spec-draft-p-min", "0.6",
+]
+
+[[profile]]
+id = "ptq1-mtp-2x120k"
+label = "Bonsai 2.5 UNC · MTP · 2×120k"
+model = "~/llm/bonsai25/Bonsai-2.5-27B-UNCENSORED-PTQ1_0-mtp.gguf"
+size = 6232818944
+slots = 2
+ctx = 245760
+args = [
+  "--spec-type", "draft-mtp",
+  "--spec-draft-n-min", "0",
+  "--spec-draft-n-max", "2",
+  "--spec-draft-p-min", "0.6",
+]

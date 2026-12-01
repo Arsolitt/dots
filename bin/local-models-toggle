@@ -1,0 +1,16 @@
+#!/usr/bin/env fish
+# Entry point for the noctalia bar button; the unit exists only on local-model hosts.
+set -l unit local-models.service
+
+if not systemctl --user cat $unit >/dev/null 2>&1
+    echo "local-models-toggle: $unit is not installed on this host" >&2
+    exit 1
+end
+
+if systemctl --user is-active --quiet $unit
+    systemctl --user stop $unit
+    and echo "local-models-toggle: stopped $unit"
+else
+    systemctl --user start $unit
+    and echo "local-models-toggle: starting $unit — model load takes a moment"
+end

@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Select and launch local model profiles for local-models.service.
+
+Profiles live in local-models/models.toml at the repo root; the PolyStrata Tiel
+profile is read from its run config. The selected id is kept in
+$XDG_STATE_HOME/local-models/active so the unit, the noctalia plugin and this CLI
+all agree on one value; `serve` branches to llama-server or the PolyStrata script.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shlex
+import sys
+import tomllib
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+CONFIG = REPO / "local-models" / "models.toml"
+STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
+STATE = STATE_HOME / "local-models" / "active"
+POLYSTRATA_DIR = Path.home() / "llm" / "polystrata" / "terminal"
+POLYSTRATA_ID = "polystrata-tiel"
+
+
+def polystrata_profile() -> dict | None:
+    """The PolyStrata Tiel profile, read from its run config; None when absent."""
+    configs = sorted(POLYSTRATA_DIR.glob("strata-tiel*.json"))
+    script = POLYSTRATA_DIR / "run-tiel-ud-q3_k_xl.sh"
+    if not configs or not script.is_file():
+        return None
+    try:
+        cfg = json.loads(configs[0].read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    args = [str(arg) for arg in cfg.get("args", [])]
+
+    def flag(name: str, default: str = "") -> str:
+        return args[args.index(name) + 1] if name in args and args.index(name) + 1 < len(args) else default
+
+    model = expand(flag("--model"))
+    ctx = int(flag("--max-context", "0") or 0)
+    if not model.is_file() or ctx < 1:
+        return None
+    quant = model.name.removeprefix("Tiel-Coder-35B-A3B-MTP-").removesuffix(".gguf")
+    return {
+        "id": POLYSTRATA_ID,
+        "label": f"Tiel Coder 35B-A3B · {quant} · {ctx // 1024}K",
+        "model": str(model),
+        "slots": 1,
+        "ctx": ctx,
+        "args": [],
+        "engine": "polystrata",
+        "script": str(script),
+        "host": "127.0.0.1",
+        "port": int(cfg.get("port") or 8080),
+        "alias": f"tiel-coder-35b-a3b-{ctx // 1024}k",
+    }
+
+
+def load() -> tuple[dict, list[dict]]:
+    try:
+        data = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise SystemExit(f"local-models: missing {CONFIG}")
+    except tomllib.TOMLDecodeError as exc:
+        raise SystemExit(f"local-models: {CONFIG}: {exc}")
+
+    profiles = data.get("profile") or []
+    if not profiles:
+        raise SystemExit(f"local-models: no [[profile]] entries in {CONFIG}")
+    ids = [profile["id"] for profile in profiles]
+    if len(ids) != len(set(ids)):
+        raise SystemExit("local-models: duplicate profile ids in models.toml")
+    for profile in profiles:
+        if int(profile.get("slots", 0)) < 1 or int(profile.get("ctx", 0)) < 1:
+            raise SystemExit(f"local-models: profile {profile['id']!r} needs positive slots and ctx")
+    poly = polystrata_profile()
+    if poly is not None:
+        profiles = [poly] + profiles
+    return data, profiles
+
+
+def expand(value: str) -> Path:
+    return Path(os.path.expanduser(str(value)))
+
+
+def active_id(profiles: list[dict]) -> str:
+    ids = {profile["id"] for profile in profiles}
+    try:
+        selected = STATE.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        selected = ""
+    return selected if selected in ids else profiles[0]["id"]
+
+
+def profile_of(profiles: list[dict], wanted: str) -> dict:
+    for profile in profiles:
+        if profile["id"] == wanted:
+            return profile
+    known = ", ".join(profile["id"] for profile in profiles)
+    raise SystemExit(f"local-models: unknown profile {wanted!r} (known: {known})")
+
+
+def availability(profile: dict) -> tuple[bool, str]:
+    if profile.get("engine") == "polystrata":
+        script = expand(profile["script"])
+        if not script.is_file():
+            return False, f"start script missing: {script}"
+        model = expand(profile["model"])
+        if not model.is_file():
+            return False, f"model file missing: {model}"
+        return True, ""
+    model = expand(profile["model"])
+    if not model.is_file():
+        return False, f"model file missing: {model}"
+    expected = profile.get("size")
+    if expected:
+        actual = model.stat().st_size
+        if actual != expected:
+            return False, f"model file has {actual} of {expected} bytes (still downloading?)"
+    args = [str(arg) for arg in profile.get("args", [])]
+    if "--kv-mean-center" in args:
+        index = args.index("--kv-mean-center")
+        bias = expand(args[index + 1]) if index + 1 < len(args) else None
+        if bias is None or not bias.is_file():
+            return False, f"KV bias file missing: {bias or '--kv-mean-center without a path'}"
+    return True, ""
+
+
+def profile_env(profile: dict) -> dict[str, str]:
+    return {str(key): str(value) for key, value in (profile.get("env") or {}).items()}
+
+
+def is_mtp(profile: dict) -> bool:
+    return "draft-mtp" in [str(arg) for arg in profile.get("args", [])]
+
+
+def expand_arg(part: object) -> str:
+    text = str(part)
+    return str(expand(text)) if text.startswith("~") else text
+
+
+def argv(data: dict, profile: dict) -> list[str]:
+    args = [
+        str(expand(data["binary"])),
+        "-m", str(expand(profile["model"])),
+        "--alias", str(data["alias"]),
+        "--host", str(data["host"]),
+        "--port", str(data["port"]),
+        "-np", str(profile["slots"]),
+        "-c", str(profile["ctx"]),
+    ]
+    args.extend(str(part) for part in data.get("common_args", []))
+    args.extend(expand_arg(part) for part in profile.get("args", []))
+    return args
+
+
+def payload(data: dict, profiles: list[dict]) -> dict:
+    selected = active_id(profiles)
+    selected_profile = profile_of(profiles, selected)
+    entries = []
+    for profile in profiles:
+        available, reason = availability(profile)
+        entries.append(
+            {
+                "id": profile["id"],
+                "label": profile["label"],
+                "model": expand(profile["model"]).name,
+                "slots": int(profile["slots"]),
+                "ctx": int(profile["ctx"]),
+                "ctx_per_slot": int(profile["ctx"]) // int(profile["slots"]),
+                "mtp": is_mtp(profile),
+                "available": available,
+                "reason": reason,
+            }
+        )
+    return {
+        "active": selected,
+        "alias": selected_profile.get("alias", data["alias"]),
+        "host": selected_profile.get("host", data["host"]),
+        "port": int(selected_profile.get("port", data["port"])),
+        "unit": data.get("unit", "local-models.service"),
+        "profiles": entries,
+    }
+
+
+def cmd_list(data: dict, profiles: list[dict], as_json: bool) -> None:
+    info = payload(data, profiles)
+    if as_json:
+        print(json.dumps(info, ensure_ascii=False))
+        return
+    for entry in info["profiles"]:
+        mark = "*" if entry["id"] == info["active"] else " "
+        note = "" if entry["available"] else f"  [{entry['reason']}]"
+        per_slot = entry["ctx_per_slot"] // 1024
+        print(f"{mark} {entry['id']:<18} {entry['slots']}x{per_slot}k  {entry['label']}{note}")
+
+
+def cmd_set(profiles: list[dict], wanted: str) -> None:
+    profile = profile_of(profiles, wanted)
+    available, reason = availability(profile)
+    if not available:
+        raise SystemExit(f"local-models: {reason}")
+    STATE.parent.mkdir(parents=True, exist_ok=True)
+    tmp = STATE.with_name(STATE.name + ".tmp")
+    tmp.write_text(profile["id"] + "\n", encoding="utf-8")
+    os.replace(tmp, STATE)
+    print(profile["label"])
+
+
+def cmd_current(profiles: list[dict]) -> None:
+    selected = active_id(profiles)
+    print(selected)
+    print(profile_of(profiles, selected)["label"])
+
+
+def cmd_args(data: dict, profiles: list[dict], wanted: str | None) -> None:
+    profile = profile_of(profiles, wanted or active_id(profiles))
+    if profile.get("engine") == "polystrata":
+        print(shlex.quote(str(expand(profile["script"]))))
+        return
+    available, reason = availability(profile)
+    if not available:
+        print(f"# {reason}", file=sys.stderr)
+    env = "".join(f"{key}={shlex.quote(value)} " for key, value in profile_env(profile).items())
+    print(env + shlex.join(argv(data, profile)))
+
+
+def cmd_serve(data: dict, profiles: list[dict]) -> None:
+    profile = profile_of(profiles, active_id(profiles))
+    available, reason = availability(profile)
+    if not available:
+        raise SystemExit(f"local-models: {reason}")
+    if profile.get("engine") == "polystrata":
+        script = expand(profile["script"])
+        if not os.access(script, os.X_OK):
+            raise SystemExit(f"local-models: not executable: {script}")
+        os.execv(str(script), [str(script)])
+    binary = expand(data["binary"])
+    if not os.access(binary, os.X_OK):
+        raise SystemExit(f"local-models: not executable: {binary}")
+    os.environ.update(profile_env(profile))
+    os.execv(binary, argv(data, profile))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(prog="local-models", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    list_cmd = sub.add_parser("list", help="list profiles and the active one")
+    list_cmd.add_argument("--json", action="store_true", help="machine-readable output for the noctalia plugin")
+
+    set_cmd = sub.add_parser("set", help="persist a profile id")
+    set_cmd.add_argument("id")
+
+    sub.add_parser("current", help="print the active profile id and label")
+
+    args_cmd = sub.add_parser("args", help="print the launch command")
+    args_cmd.add_argument("id", nargs="?")
+
+    sub.add_parser("serve", help="exec the active model (unit ExecStart)")
+
+    opts = parser.parse_args()
+    data, profiles = load()
+
+    if opts.command == "list":
+        cmd_list(data, profiles, opts.json)
+    elif opts.command == "set":
+        cmd_set(profiles, opts.id)
+    elif opts.command == "current":
+        cmd_current(profiles)
+    elif opts.command == "args":
+        cmd_args(data, profiles, opts.id)
+    elif opts.command == "serve":
+        cmd_serve(data, profiles)
+
+
+if __name__ == "__main__":
+    main()

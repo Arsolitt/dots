@@ -75,7 +75,7 @@ Current features (`setup/devices/example.toml`):
 | `charge_limit` | battery + `XIAOMI` / `REDMI BOOK` DMI strings | `s51_battery` (WMI `WMAA`, 80% cap) |
 | `npu` | `/sys/class/accel/accel0` driven by `intel_vpu` | `s50_npu`, NPU links in `s20_configs` |
 | `docker` | `shutil.which("docker")` | `s41_searxng` only — the `docker` step has no gate and always runs |
-| `llama` | `~/llm/bonsai25/bin/llama-server` exists | `s20_configs` unit link, `s54_llama` (daemon-reload + bar button) |
+| `local_models` | Bonsai llama-server or PolyStrata run script exists | `s20_configs` local-model unit link, `s54_local_models` (daemon-reload + bar button) |
 | `battery` | `BAT*` power supply | nothing yet; do not assume it gates charge limits |
 | `platform_profile_fix` | none — profile-only | `s53_power_profile` (Xiaomi ppd quirk) |
 

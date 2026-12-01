@@ -1,0 +1,29 @@
+# Bar widget + model picker for local models.
+#
+# The widget is registered by setup/dotfiles/steps/s54_local_models.py, which adds the
+# dots path source and enables this plugin only on hosts with the local_models feature.
+# Profiles come from local-models/models.toml; the PolyStrata row is read from its run
+# config by `local-models`.
+
+id = "arsolitt/local-models"
+name = "local models"
+version = "1.0.0"
+plugin_api = 42
+author = "arsolitt"
+license = "MIT"
+icon = "brain"
+description = "Start or stop the local model service and pick a llama or PolyStrata profile from the bar."
+tags = ["llama", "polystrata", "local-ai"]
+
+[[widget]]
+id = "toggle"
+entry = "toggle.luau"
+
+[[panel]]
+id = "models"
+entry = "models.luau"
+width = 440
+height = "content"
+max_height = 560
+placement = "attached"
+open_near_click = true

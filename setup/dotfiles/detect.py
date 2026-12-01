@@ -24,7 +24,8 @@ CHARGE_LIMIT_VENDORS = ("XIAOMI", "REDMI BOOK")
 FINGERPRINT_VENDORS = frozenset({"27c6", "138a", "06cb", "04f3", "08ff", "1c7a"})
 RTL8761BU_VENDOR = "0bda"
 RTL8761BU_PRODUCT = "8771"
-LLAMA_SERVER = Path("llm/bonsai25/bin/llama-server")
+BONSAI_SERVER = Path("llm/bonsai25/bin/llama-server")
+POLYSTRATA_SCRIPT = Path("llm/polystrata/terminal/run-tiel-ud-q3_k_xl.sh")
 
 
 class UnsupportedHost(RuntimeError):
@@ -150,9 +151,19 @@ def fingerprint(usb: Path = USB_DEVICES,
 def docker() -> bool:
     return shutil.which("docker") is not None
 
-def llama(home: Path | None = None) -> bool:
+def bonsai(home: Path | None = None) -> bool:
     """True when the bonsai llama-server tree is installed under home."""
-    return ((home or Path.home()) / LLAMA_SERVER).is_file()
+    return ((home or Path.home()) / BONSAI_SERVER).is_file()
+
+
+def polystrata(home: Path | None = None) -> bool:
+    """True when the PolyStrata Tiel run script is installed under home."""
+    return ((home or Path.home()) / POLYSTRATA_SCRIPT).is_file()
+
+
+def local_models(home: Path | None = None) -> bool:
+    """True when either local model engine is installed under home."""
+    return bonsai(home) or polystrata(home)
 
 
 def bitland_sleep_fix(dev: Path = BITLAND_WMI_DEV) -> bool:
@@ -199,7 +210,7 @@ def device() -> Device:
             "charge_limit": charge_limit(has_battery),
             "npu": npu(),
             "docker": docker(),
-            "llama": llama(),
+            "local_models": local_models(),
             "bitland_sleep_fix": bitland_sleep_fix(),
             "rtl8761bu_bt": rtl8761bu_bt(),
         },

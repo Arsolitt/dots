@@ -117,16 +117,13 @@ type = "keyboard_layout"
 [widget.launcher]
 color = "secondary"
 
-[widget.llama_toggle]
-type = "custom_button"
-glyph = "brain"
-tooltip = "llama-server bonsai-2.5-unc (127.0.0.1:7543)"
+[widget.local_models_toggle]
+# Plugin widget (noctalia/plugins/local-models): left click toggles the unit, right
+# click opens the local model list, the script keeps the glyph and tooltip current.
+type = "arsolitt/local-models:toggle"
 capsule = true
 capsule_fill = "on_secondary"
 capsule_foreground = "secondary"
-
-    [widget.llama_toggle.actions]
-    left = "exec fish -c llama-toggle"
 
 [widget.media]
 hide_when_no_media = true

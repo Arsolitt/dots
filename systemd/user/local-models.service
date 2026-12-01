@@ -1,0 +1,11 @@
+[Unit]
+Description=local models: profile-selected llama-server or PolyStrata Tiel
+
+[Service]
+# No [Install]: started and stopped manually from the noctalia bar button.
+# The profile is chosen in local-models/models.toml or by the PolyStrata row in the
+# picker and persisted in $XDG_STATE_HOME/local-models/active; `local-models serve`
+# branches to llama-server or the PolyStrata run script.
+ExecStartPost=%h/.local/bin/local-models-icon on
+ExecStopPost=%h/.local/bin/local-models-icon off
+ExecStart=%h/.local/bin/local-models serve
