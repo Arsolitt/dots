@@ -16,8 +16,10 @@
 # loader support and bundled ROCm libraries, so there is no shared default.
 # An optional `common_args` list is emitted before `args`, so later flags win.
 
+# One stable port for every profile: exactly one engine runs at a time, so omp
+# keeps a single provider block on 18080 and the picker swaps engines under it.
 host = "127.0.0.1"
-port = 7543
+port = 18080
 unit = "local-models.service"
 
 # Inkling 2 Mini: looped MoE, 24 stored layers run as 48 (middle 12 three times).
@@ -35,6 +37,34 @@ size = 13631779296
 slots = 1
 ctx = 32768
 alias = "inkling-2-mini-32k"
+binary = "~/llm/inkling2/bin/llama-server"
+env = { LD_LIBRARY_PATH = "~/llm/inkling2/bin" }
+args = [
+  "--jinja",
+  "-ngl", "99",
+  "-fa", "on",
+  "-ctk", "q8_0",
+  "-ctv", "q8_0",
+  "-b", "1024",
+  "-ub", "128",
+  "-ot", 'blk\.(0|1)\.ffn_(gate_up|down)_exps\.weight=CPU',
+  "--temp", "1.0",
+  "--top-p", "1.0",
+  "--top-k", "0",
+  "--min-p", "0",
+]
+
+# Inkling 2 Mini CHiPS abliterated (v6): one attention-output tensor of layer 11
+# rewritten, every other tensor and the metadata byte-identical to Unsloth's
+# UD-Q3_K_XL file. VRAM peak and the 32K ceiling are the baseline profile's.
+[[profile]]
+id = "inkling-2-mini-chips-32k"
+label = "Inkling 2 Mini CHiPS · UD-Q3_K_XL · 32K"
+model = "~/llm/inkling2/models/Inkling-2-Mini-CHiPS-Abliterated-UD-Q3_K_XL.gguf"
+size = 13631779296
+slots = 1
+ctx = 32768
+alias = "inkling-2-mini-chips-32k"
 binary = "~/llm/inkling2/bin/llama-server"
 env = { LD_LIBRARY_PATH = "~/llm/inkling2/bin" }
 args = [
