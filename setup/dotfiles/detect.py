@@ -24,7 +24,7 @@ CHARGE_LIMIT_VENDORS = ("XIAOMI", "REDMI BOOK")
 FINGERPRINT_VENDORS = frozenset({"27c6", "138a", "06cb", "04f3", "08ff", "1c7a"})
 RTL8761BU_VENDOR = "0bda"
 RTL8761BU_PRODUCT = "8771"
-BONSAI_SERVER = Path("llm/bonsai25/bin/llama-server")
+INKLING_SERVER = Path("llm/inkling2/bin/llama-server")
 POLYSTRATA_SCRIPT = Path("llm/polystrata/terminal/run-tiel-ud-q3_k_xl.sh")
 
 
@@ -151,9 +151,9 @@ def fingerprint(usb: Path = USB_DEVICES,
 def docker() -> bool:
     return shutil.which("docker") is not None
 
-def bonsai(home: Path | None = None) -> bool:
-    """True when the bonsai llama-server tree is installed under home."""
-    return ((home or Path.home()) / BONSAI_SERVER).is_file()
+def inkling(home: Path | None = None) -> bool:
+    """True when the Inkling llama-server tree is installed under home."""
+    return ((home or Path.home()) / INKLING_SERVER).is_file()
 
 
 def polystrata(home: Path | None = None) -> bool:
@@ -163,7 +163,7 @@ def polystrata(home: Path | None = None) -> bool:
 
 def local_models(home: Path | None = None) -> bool:
     """True when either local model engine is installed under home."""
-    return bonsai(home) or polystrata(home)
+    return inkling(home) or polystrata(home)
 
 
 def bitland_sleep_fix(dev: Path = BITLAND_WMI_DEV) -> bool:

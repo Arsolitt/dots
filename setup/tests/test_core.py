@@ -304,14 +304,14 @@ class DetectTest(unittest.TestCase):
             (accel / "accel0").mkdir(parents=True)
             self.assertTrue(detector.npu(accel))
 
-    def test_local_models_detects_either_engine(self) -> None:
+    def test_local_models_detects_installed_engine(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
             self.assertFalse(detector.local_models(base))
-            server = base / "llm/bonsai25/bin/llama-server"
+            server = base / "llm/inkling2/bin/llama-server"
             server.parent.mkdir(parents=True)
             server.write_text("#!/bin/sh\n", encoding="utf-8")
-            self.assertTrue(detector.bonsai(base))
+            self.assertTrue(detector.inkling(base))
             self.assertTrue(detector.local_models(base))
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)

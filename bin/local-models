@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Select and launch local model profiles for local-models.service.
 
-Profiles live in local-models/models.toml at the repo root; the PolyStrata Tiel
-profile is read from its run config. The selected id is kept in
+Profiles live in local-models/models.toml at the repo root; the PolyStrata
+profiles are read from their run configs. The selected id is kept in
 $XDG_STATE_HOME/local-models/active so the unit, the noctalia plugin and this CLI
 all agree on one value; `serve` branches to llama-server or the PolyStrata script.
 """
@@ -105,6 +105,9 @@ def load() -> tuple[dict, list[dict]]:
     for profile in profiles:
         if int(profile.get("slots", 0)) < 1 or int(profile.get("ctx", 0)) < 1:
             raise SystemExit(f"local-models: profile {profile['id']!r} needs positive slots and ctx")
+        for key in ("binary", "alias"):
+            if not profile.get(key):
+                raise SystemExit(f"local-models: profile {profile['id']!r} needs a {key}")
     poly = polystrata_profiles()
     if poly:
         profiles = poly + profiles
@@ -115,9 +118,9 @@ def expand(value: str) -> Path:
     return Path(os.path.expanduser(str(value)))
 
 
-def binary_of(data: dict, profile: dict) -> Path:
-    """The profile's own llama-server when it names one, else the shared binary."""
-    return expand(profile.get("binary") or data["binary"])
+def binary_of(profile: dict) -> Path:
+    """The llama-server build the profile names."""
+    return expand(profile["binary"])
 
 
 def active_id(profiles: list[dict]) -> str:
@@ -146,10 +149,9 @@ def availability(profile: dict) -> tuple[bool, str]:
         if not model.is_file():
             return False, f"model file missing: {model}"
         return True, ""
-    if profile.get("binary"):
-        binary = expand(profile["binary"])
-        if not binary.is_file():
-            return False, f"binary missing: {binary}"
+    binary = binary_of(profile)
+    if not binary.is_file():
+        return False, f"binary missing: {binary}"
     model = expand(profile["model"])
     if not model.is_file():
         return False, f"model file missing: {model}"
@@ -187,9 +189,9 @@ def expand_arg(part: object) -> str:
 
 def argv(data: dict, profile: dict) -> list[str]:
     args = [
-        str(binary_of(data, profile)),
+        str(binary_of(profile)),
         "-m", str(expand(profile["model"])),
-        "--alias", str(profile.get("alias") or data["alias"]),
+        "--alias", str(profile["alias"]),
         "--host", str(profile.get("host") or data["host"]),
         "--port", str(profile.get("port") or data["port"]),
         "-np", str(profile["slots"]),
@@ -221,7 +223,7 @@ def payload(data: dict, profiles: list[dict]) -> dict:
         )
     return {
         "active": selected,
-        "alias": selected_profile.get("alias", data["alias"]),
+        "alias": selected_profile["alias"],
         "host": selected_profile.get("host", data["host"]),
         "port": int(selected_profile.get("port", data["port"])),
         "unit": data.get("unit", "local-models.service"),
@@ -281,7 +283,7 @@ def cmd_serve(data: dict, profiles: list[dict]) -> None:
         if not os.access(script, os.X_OK):
             raise SystemExit(f"local-models: not executable: {script}")
         os.execv(str(script), [str(script)])
-    binary = binary_of(data, profile)
+    binary = binary_of(profile)
     if not os.access(binary, os.X_OK):
         raise SystemExit(f"local-models: not executable: {binary}")
     os.environ.update(profile_env(profile))

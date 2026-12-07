@@ -10,7 +10,7 @@ battery = "auto"
 charge_limit = "auto"
 npu = "auto"
 docker = "auto"
-# Local model stack (Bonsai or PolyStrata); gates the local-model unit and bar toggle.
+# Local model stack (Inkling llama.cpp or PolyStrata); gates the local-model unit and bar toggle.
 local_models = "auto"
 platform_profile_fix = "auto"
 # bitland_mifs_wmi suspend callback returns -EINVAL until kernel d3666875c75e
