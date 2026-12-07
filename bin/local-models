@@ -22,13 +22,35 @@ CONFIG = REPO / "local-models" / "models.toml"
 STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
 STATE = STATE_HOME / "local-models" / "active"
 POLYSTRATA_DIR = Path.home() / "llm" / "polystrata" / "terminal"
-POLYSTRATA_ID = "polystrata-tiel"
+
+# One entry per PolyStrata engine profile: id, config glob, start script, label
+# title, model-name prefix (removed to get the quant name), alias prefix. A
+# profile is offered only when its config, model and start script all exist.
+POLYSTRATA_PROFILES = (
+    (
+        "polystrata-tiel",
+        "strata-tiel*.json",
+        "run-tiel-ud-q3_k_xl.sh",
+        "Tiel Coder 35B-A3B",
+        "Tiel-Coder-35B-A3B-MTP-",
+        "tiel-coder-35b-a3b",
+    ),
+    (
+        "polystrata-qwen4-iq4xs-256k",
+        "strata-qwen4-ud-iq4_xs-256k.json",
+        "run-qwen4-ud-iq4_xs-256k.sh",
+        "Qwen4-35B-A3B",
+        "Qwen4-35B-A3B-",
+        "qwen4-35b-a3b",
+    ),
+)
 
 
-def polystrata_profile() -> dict | None:
-    """The PolyStrata Tiel profile, read from its run config; None when absent."""
-    configs = sorted(POLYSTRATA_DIR.glob("strata-tiel*.json"))
-    script = POLYSTRATA_DIR / "run-tiel-ud-q3_k_xl.sh"
+def polystrata_profile(spec: tuple[str, str, str, str, str, str]) -> dict | None:
+    """One PolyStrata profile, read from its run config; None when absent."""
+    profile_id, config_glob, script_name, title, model_prefix, alias_prefix = spec
+    configs = sorted(POLYSTRATA_DIR.glob(config_glob))
+    script = POLYSTRATA_DIR / script_name
     if not configs or not script.is_file():
         return None
     try:
@@ -44,10 +66,11 @@ def polystrata_profile() -> dict | None:
     ctx = int(flag("--max-context", "0") or 0)
     if not model.is_file() or ctx < 1:
         return None
-    quant = model.name.removeprefix("Tiel-Coder-35B-A3B-MTP-").removesuffix(".gguf")
+    quant = model.name.removeprefix(model_prefix).removesuffix(".gguf").split("-0000", 1)[0]
     return {
-        "id": POLYSTRATA_ID,
-        "label": f"Tiel Coder 35B-A3B · {quant} · {ctx // 1024}K",
+        "id": profile_id,
+        "mtp": True,
+        "label": f"{title} · {quant} · {ctx // 1024}K",
         "model": str(model),
         "slots": 1,
         "ctx": ctx,
@@ -56,8 +79,13 @@ def polystrata_profile() -> dict | None:
         "script": str(script),
         "host": "127.0.0.1",
         "port": int(cfg.get("port") or 8080),
-        "alias": f"tiel-coder-35b-a3b-{ctx // 1024}k",
+        "alias": f"{alias_prefix}-{ctx // 1024}k",
     }
+
+
+def polystrata_profiles() -> list[dict]:
+    found = (polystrata_profile(spec) for spec in POLYSTRATA_PROFILES)
+    return [profile for profile in found if profile is not None]
 
 
 def load() -> tuple[dict, list[dict]]:
@@ -77,9 +105,9 @@ def load() -> tuple[dict, list[dict]]:
     for profile in profiles:
         if int(profile.get("slots", 0)) < 1 or int(profile.get("ctx", 0)) < 1:
             raise SystemExit(f"local-models: profile {profile['id']!r} needs positive slots and ctx")
-    poly = polystrata_profile()
-    if poly is not None:
-        profiles = [poly] + profiles
+    poly = polystrata_profiles()
+    if poly:
+        profiles = poly + profiles
     return data, profiles
 
 
@@ -147,6 +175,8 @@ def profile_env(profile: dict) -> dict[str, str]:
 
 
 def is_mtp(profile: dict) -> bool:
+    if profile.get("mtp"):
+        return True
     return "draft-mtp" in [str(arg) for arg in profile.get("args", [])]
 
 
