@@ -1,0 +1,3 @@
+[[links.extra]]
+src = "chromium-flags.conf"
+dst = "~/.config/chromium-flags.conf"
